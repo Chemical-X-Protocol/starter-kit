@@ -92,7 +92,13 @@ export const findIndexLockHolder = (root) => {
   return pidFromTool('fuser', [lockPath]) ?? pidFromTool('lsof', ['-t', lockPath]);
 };
 
-export const isIndexLockFailure = (output) => /index\.lock/.test(output);
+const NON_CONTENTION_LOCK_ERROR = /read-only file system|permission denied|operation not permitted|no space left on device|no such file or directory|\b(?:EROFS|EPERM|EACCES|ENOSPC|ENOENT)\b/i;
+
+export const isIndexLockFailure = (output) => {
+  const namesIndexLock = /index\.lock/.test(output);
+  const isEnvFailure = NON_CONTENTION_LOCK_ERROR.test(output);
+  return namesIndexLock && !isEnvFailure;
+};
 
 /**
  * Runs one git command (add or commit) and retries only when the failure names index.lock.

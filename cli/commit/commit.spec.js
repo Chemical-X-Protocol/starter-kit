@@ -16,7 +16,7 @@ import { claimWithIgnoreDeps } from '../team/claim-ignore-deps.js';
 import { queryFeed } from '../team/team-db-feed.js';
 import { requestFileLock, getFileLockStatus } from '../team/team-db-locks.js';
 import { runCommit } from './commit-run.js';
-import { gitWithRetry } from './commit-git.js';
+import { gitWithRetry, isIndexLockFailure } from './commit-git.js';
 import { parseCommitArgs } from './commit-args.js';
 
 const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf-8' });
@@ -436,4 +436,49 @@ test('parseCommitArgs reads =value and spaced values and keeps unknown flags for
   assert.equal(parsed.release && parsed.json, true);
   assert.equal(parsed.as, '@x');
   assert.deepEqual(parsed.unknown, ['--bogus']);
+});
+
+test('isIndexLockFailure: retries lock contention but fails fast on permission or read-only errors', () => {
+  assert.equal(isIndexLockFailure("fatal: Unable to create '/repo/.git/index.lock': File exists."), true);
+  assert.equal(isIndexLockFailure('Another git process seems to be running in this repository (.git/index.lock).'), true);
+  for (const reason of [
+    "fatal: Unable to create '/repo/.git/index.lock': Read-only file system",
+    "fatal: Unable to create '/repo/.git/index.lock': Permission denied",
+    "fatal: Unable to create '/repo/.git/index.lock': Operation not permitted",
+    "fatal: Unable to create '/repo/.git/index.lock': No space left on device",
+    "fatal: Unable to create '/repo/.git/index.lock': No such file or directory",
+    '.git/index.lock: EROFS',
+    '.git/index.lock: EPERM',
+    '.git/index.lock: EACCES'
+  ]) {
+    assert.equal(isIndexLockFailure(reason), false, reason);
+  }
+});
+
+test('index.lock: permission error on .git fails on attempt 1 without sleeping or claiming lock contention', async (t) => {
+  const isRootUser = process.getuid?.() === 0;
+  if (isRootUser) return t.skip('root ignores 0o555 directory permissions');
+  const { root, taskId } = makeRepo(t);
+  write(root, 'a.txt', 'a\n');
+  const gitDir = path.join(root, '.git');
+  const delays = [];
+  const sleep = async (ms) => { delays.push(ms); };
+  fs.chmodSync(gitDir, 0o555);
+  try {
+    const retryOutcome = await gitWithRetry(root, ['add', 'a.txt'], { sleep, delaysMs: [1, 2, 3] });
+    assert.equal(retryOutcome.status !== 0, true);
+    assert.equal(retryOutcome.attempts, 1);
+    assert.equal(retryOutcome.lockedOut, false);
+    assert.deepEqual(delays, []);
+
+    const commitRes = await run(root, ['a.txt', '-m', `add a (#${taskId})`], { sleep, delaysMs: [1, 2, 3] });
+    assert.equal(commitRes.ok, false);
+    assert.equal(commitRes.attempts, 1);
+    assert.deepEqual(delays, []);
+    const report = commitRes.lines.join('\n');
+    assert.doesNotMatch(report, /stayed held after/);
+    assert.match(report, /Permission denied|Read-only file system|Operation not permitted/i);
+  } finally {
+    fs.chmodSync(gitDir, 0o755);
+  }
 });
