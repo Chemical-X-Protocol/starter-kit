@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { handleChemxPatch } from './mcp/tools-patch.js';
 import { handleChemxWrite } from './mcp/tools-write.js';
+import { writeAtomic } from './edit-atomic.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'index.js');
 // Markers are built, never written at column 0, so this spec never reads as an unmerged file.
@@ -177,5 +178,50 @@ test('MCP write: a refused overwrite throws and leaves the file byte-identical',
     assert.equal(hasBackup(dir), false);
     handleChemxWrite({ ...args, allowRemoved: ['b'] }, dir);
     assert.equal(read(dir, 'src/m.ts'), args.content);
+  });
+});
+
+test('writeAtomic: read-only dir + read-only file fails naming the target without leaving orphan backups (#7959)', (t) => {
+  const isRootUser = process.getuid?.() === 0;
+  if (isRootUser) return t.skip('root ignores 0o555/0o444 permissions');
+  withProject({ 'src/m.ts': ABC }, (dir) => {
+    const srcDir = path.join(dir, 'src');
+    const filePath = path.join(srcDir, 'm.ts');
+    fs.chmodSync(filePath, 0o444);
+    fs.chmodSync(srcDir, 0o555);
+    try {
+      assert.throws(
+        () => writeAtomic(filePath, 'const x = 1;\n', dir),
+        (err) => {
+          assert.equal(err.code, 'EACCES');
+          assert.match(err.message, /cannot write '.*src\/m\.ts'/);
+          assert.doesNotMatch(err.message, /\.chemx-tmp-/);
+          return true;
+        }
+      );
+      assert.equal(read(dir, 'src/m.ts'), ABC);
+      assert.equal(hasBackup(dir), false);
+    } finally {
+      fs.chmodSync(srcDir, 0o755);
+      fs.chmodSync(filePath, 0o644);
+    }
+  });
+});
+
+test('writeAtomic: read-only dir + writable existing file falls back to backed-up in-place write (#7959)', (t) => {
+  const isRootUser = process.getuid?.() === 0;
+  if (isRootUser) return t.skip('root ignores 0o555 directory permissions');
+  withProject({ 'src/m.ts': ABC }, (dir) => {
+    const srcDir = path.join(dir, 'src');
+    const filePath = path.join(srcDir, 'm.ts');
+    fs.chmodSync(srcDir, 0o555);
+    try {
+      const updated = 'const a = 10;\nconst b = 2;\nconst c = 3;\n';
+      const result = writeAtomic(filePath, updated, dir);
+      assert.ok(result.backup && fs.existsSync(result.backup));
+      assert.equal(read(dir, 'src/m.ts'), updated);
+    } finally {
+      fs.chmodSync(srcDir, 0o755);
+    }
   });
 });
