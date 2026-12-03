@@ -53,7 +53,7 @@ export const startPipeServer = (options = {}) => {
       waiters.push({ predicate, resolve: (frame) => { cancelTimeout(); resolve(frame); } });
     });
   };
-  const close = () => { server.rl.close(); input.end(); };
+  const close = () => { server.handler?.close?.(); server.rl.close(); input.end(); };
   return { server, send, next, frames, close };
 };
 

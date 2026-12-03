@@ -749,8 +749,10 @@ test('MCP Server: compact wire format keeps default task list under 2000 bytes',
       method: 'tools/call',
       params: { name: 'chemx', arguments: { action: 'team_task', params: { subAction: 'list' } } }
     });
+    const body = res.result.content[0].text;
     const wire = res.result.content.map((c) => c.text).join('');
-    assert.ok(wire.length < 2000, `wire payload ${wire.length} bytes`);
+    assert.ok(body.length < 2000, `task list payload ${body.length} bytes`);
+    assert.ok(wire.length < 2100, `wire payload ${wire.length} bytes`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

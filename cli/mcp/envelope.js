@@ -1,7 +1,7 @@
 // Turns handler results into MCP content: plain text, no ANSI, no JSON-in-text for wrapper output.
 import { stripAnsi } from '../terminal.js';
 import { STATUS } from '../result-status.js';
-import { LOADED_VERSION } from './server-info.js';
+import { LOADED_VERSION, LOADED_FINGERPRINT } from './server-info.js';
 
 const textItem = (text) => ({ type: 'text', text });
 
@@ -53,10 +53,13 @@ export const toEnvelope = (output) => {
 
 export const errorEnvelope = (message) => ({ content: [textItem(stripAnsi(message))], isError: true });
 
-export const scopeLine = (scope) => {
+export const scopeLine = (scope, identity = null) => {
+  const version = identity?.version ?? scope?.version ?? LOADED_VERSION;
+  const fingerprint = identity?.fingerprint ?? LOADED_FINGERPRINT;
+  const tag = `v${version}+cli.${fingerprint}`;
   const isResolved = Boolean(scope?.root);
-  if (!isResolved) return textItem(`chemx root: unresolved v${LOADED_VERSION}`);
-  return textItem(`chemx root: ${scope.root} (${scope.rootSource}) v${scope.version}`);
+  if (!isResolved) return textItem(`chemx root: unresolved ${tag}`);
+  return textItem(`chemx root: ${scope.root} (${scope.rootSource}) ${tag}`);
 };
 
 export { textItem };

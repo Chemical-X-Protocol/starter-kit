@@ -131,7 +131,7 @@ Any other file type is not audited. A broader language adapter layer (`cli/lang/
 
 - **Forge is not finished.** `patterns --forge` recall is 65% on its labeled set against a 70% target. `blueprint` plans and edits nothing. `heal` works only for groups matched to a library piece, and has healed one group so far.
 - **npm lags main.** The `chemx` on npm can be behind this repository. `chemx --version` tells you which build you have.
-- **Reconnect MCP after upgrading.** A running server keeps the code it loaded, reports `stale chemx MCP server` and runs each call in a slower fresh process until you reconnect (`/mcp` in Claude Code).
+- **MCP hot reloads worker code on disk changes.** The stdio MCP server runs calls in a worker process that automatically restarts (debounced, draining in-flight calls) when `cli/` sources change; only broken disk code or worker spawn failures fall back under a single top notice.
 - **Hooks are advice with limits.** The guard reads command text. It does not sandbox a script that writes files itself.
 - **Dispatch proves little by itself.** chemx renders the script and checks the run afterwards. It cannot show that an agent did its task.
 - **Short flags are not validated.** A mistyped `-x` is not caught.

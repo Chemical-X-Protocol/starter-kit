@@ -85,9 +85,10 @@ export const startStdioServer = (options = {}) => {
   const input = options.input || process.stdin;
   const output = options.output || process.stdout;
   const writer = createWriter(output);
+  const isRealStdio = !options.input;
   const outgoing = createOutgoingRequests(writer.write);
   const notify = (method, params) => writer.write({ jsonrpc: '2.0', method, params });
-  const handler = options.handler || createMcpHandler({ ...options, sendRequest: outgoing.sendRequest, notify });
+  const handler = options.handler || createMcpHandler({ ...options, hotReload: options.hotReload ?? isRealStdio, sendRequest: outgoing.sendRequest, notify });
   guardProcessStdout(output);
 
   input.on('error', (err) => {
@@ -118,17 +119,18 @@ export const startStdioServer = (options = {}) => {
 
   // Teardown lifecycle: a real stdio server exits immediately on signals/parent loss,
   // and drains pending stdout frames before exiting when stdin reaches EOF.
-  const isRealStdio = !options.input;
   let watchParent = null;
   let isClosing = false;
   const shutdown = () => {
     clearInterval(watchParent);
+    handler.close?.();
     if (isRealStdio) process.exit(0);
   };
   const shutdownOnEof = () => {
     if (isClosing) return;
     isClosing = true;
     clearInterval(watchParent);
+    handler.close?.();
     if (isRealStdio) writer.flushAndExit(0);
   };
   if (isRealStdio) {

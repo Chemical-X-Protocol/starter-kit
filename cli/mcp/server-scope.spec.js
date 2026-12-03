@@ -85,11 +85,13 @@ test('identity: serverInfo.version is the package.json version and instructions 
   assert.match(init.result.instructions, /action: "help"/);
 });
 
-test('identity: a server whose disk version moved on says so on every call', async () => {
+test('identity: a server whose disk version moved on surfaces a single top notice without duplicating in the footer', async () => {
   const staleness = { loaded: { version: '1.0.0', fingerprint: 'f' }, readDisk: () => ({ version: '2.0.0', fingerprint: 'f' }) };
   const handler = createMcpHandler({ bootDir: KIT_ROOT, staleness });
   const res = await call(handler, { action: 'help' });
-  assert.match(textOf(res), /stale chemx MCP server \(loaded 1\.0\.0, disk 2\.0\.0\): reconnect via \/mcp/);
+  const output = textOf(res);
+  assert.match(output, /^chemx MCP server code is stale \(loaded 1\.0\.0, disk 2\.0\.0\);/);
+  assert.doesNotMatch(output, /chemx root:[^\n]*\nstale chemx MCP server/);
 });
 
 test('context: dbPath names the index the db layer will actually open', async () => {

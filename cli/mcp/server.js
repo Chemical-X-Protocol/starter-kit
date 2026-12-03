@@ -1,4 +1,4 @@
-import { MCP_TOOLS } from './tools.js';
+import { MCP_TOOLS, executeMcpTool } from './tools.js';
 import { MCP_RESOURCES, readMcpResource } from './resources.js';
 import { MCP_PROMPTS, getMcpPrompt } from './prompts.js';
 import { hasProjectMarker } from './call-scope.js';
@@ -6,7 +6,9 @@ import { resolveContext } from './context.js';
 import { createRootsTracker } from './roots.js';
 import { createToolCaller } from './tool-call.js';
 import { createStalenessProbe } from './staleness.js';
-import { SERVER_INFO } from './server-info.js';
+import { createHotWorker } from './hot-worker.js';
+import { CLI_DIR } from './fingerprint.js';
+import { SERVER_INFO, buildServerInfo, formatServerVersion, LOADED_VERSION, LOADED_FINGERPRINT } from './server-info.js';
 import { SERVER_INSTRUCTIONS } from './help.js';
 import { createInflight } from './inflight.js';
 
@@ -47,9 +49,21 @@ export const createMcpHandler = (options = {}) => {
   const bootRoot = hasProjectMarker(startDir) ? startDir : null;
   const env = options.env || process.env;
   const roots = createRootsTracker({ sendRequest: options.sendRequest });
-  const staleness = options.staleness === false ? null : createStalenessProbe(options.staleness || {});
+  const hasHotReload = Boolean(options.hotReload);
+  const isHotConfig = typeof options.hotReload === 'object' && options.hotReload !== null;
+  const hotWorker = hasHotReload
+    ? createHotWorker({
+      env,
+      runLoaded: executeMcpTool,
+      ...(options.runFresh ? { runFresh: options.runFresh } : {}),
+      ...(isHotConfig ? options.hotReload : { watchDir: CLI_DIR })
+    })
+    : null;
+  const useStaleness = !hasHotReload && options.staleness !== false;
+  const staleness = useStaleness ? createStalenessProbe(options.staleness || {}) : null;
   const scopeInputs = async () => ({ declaredRoot, bootRoot, mcpRoots: await roots.settled(), env });
-  const callTool = createToolCaller({ scopeInputs, staleness, runFresh: options.runFresh });
+  const callTool = createToolCaller({ scopeInputs, staleness, hotWorker, runFresh: options.runFresh });
+  const currentIdentity = () => hotWorker?.identity() ?? { version: LOADED_VERSION, fingerprint: LOADED_FINGERPRINT };
   const inflight = createInflight({ notify: options.notify, progressIntervalMs: options.progressIntervalMs });
   // Resources and prompts resolve like tools/call: same order, same refusal, root echoed in _meta.
   const resourceScope = async () => resolveContext({ cwd: bootRoot, mcpRoots: await roots.settled(), serverRoot: declaredRoot, env });
@@ -59,7 +73,7 @@ export const createMcpHandler = (options = {}) => {
     if (isScopeFailed) return replyError(id, -32602, `${label} failed: ${scope.error}`);
     try {
       const result = await produce(scope.root);
-      return reply(id, { ...result, _meta: { root: scope.root, rootSource: scope.rootSource, version: scope.version } });
+      return reply(id, { ...result, _meta: { root: scope.root, rootSource: scope.rootSource, version: formatServerVersion(currentIdentity()) } });
     } catch (err) {
       return replyError(id, -32602, `${label} failed: ${describeError(err)}`);
     }
@@ -70,9 +84,10 @@ export const createMcpHandler = (options = {}) => {
     isInitialized = true;
     roots.initialize(params);
     const warmRoot = roots.current()[0] ?? declaredRoot;
-    if (warmRoot) warmIndex(warmRoot);
+    const shouldWarm = Boolean(warmRoot) && !hotWorker;
+    if (shouldWarm) warmIndex(warmRoot);
     const capabilities = { tools: {}, resources: { subscribe: false }, prompts: {} };
-    return reply(id, { protocolVersion: PROTOCOL_VERSION, capabilities, serverInfo: SERVER_INFO, instructions: SERVER_INSTRUCTIONS });
+    return reply(id, { protocolVersion: PROTOCOL_VERSION, capabilities, serverInfo: buildServerInfo(currentIdentity()), instructions: SERVER_INSTRUCTIONS });
   };
 
   const NOTIFICATIONS = {
@@ -109,5 +124,11 @@ export const createMcpHandler = (options = {}) => {
     return handler(id, params);
   };
 
-  return { handleRequest, isInitialized: () => isInitialized, roots: () => roots.current() };
+  return {
+    handleRequest,
+    isInitialized: () => isInitialized,
+    roots: () => roots.current(),
+    serverInfo: () => buildServerInfo(currentIdentity()),
+    close: () => hotWorker?.close()
+  };
 };

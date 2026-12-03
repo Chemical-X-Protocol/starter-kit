@@ -22,7 +22,14 @@ export const LOADED_VERSION = readPackageVersion();
 // The cli/ source fingerprint at load time: what this process is actually running.
 export const LOADED_FINGERPRINT = fingerprintCliSources();
 
+export const formatServerVersion = ({ version = LOADED_VERSION, fingerprint = LOADED_FINGERPRINT } = {}) => `${version}+cli.${fingerprint}`;
+
+export const buildServerInfo = (identity = { version: LOADED_VERSION, fingerprint: LOADED_FINGERPRINT }) => Object.freeze({
+  name: 'chemical-x-mcp',
+  version: formatServerVersion(identity)
+});
+
 // serverInfo.version is the package version plus the loaded source fingerprint (e.g. 26.10.9-562+cli.ab12cd34ef56).
-export const SERVER_INFO = Object.freeze({ name: 'chemical-x-mcp', version: `${LOADED_VERSION}+cli.${LOADED_FINGERPRINT}` });
+export const SERVER_INFO = buildServerInfo();
 
 export const describeServerOrigin = () => `chemx MCP v${LOADED_VERSION} from ${path.join(KIT_ROOT, 'cli')}`;

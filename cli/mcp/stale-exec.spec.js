@@ -9,7 +9,8 @@ import { scheduleTimeout } from '../timers.js';
 import { runWithRequestContext } from '../request-context.js';
 import { createFreshRunner, timeoutMsFor } from './fresh-runner.js';
 import { RESULT_MARK, LOADED_MARK } from './fresh-protocol.js';
-import { FRESH_NOTICE } from './stale-exec.js';
+import { FRESH_NOTICE, formatFreshNotice } from './stale-exec.js';
+import { computeSnapshot } from './staleness.js';
 import { SERVER_INFO } from './server-info.js';
 import { makeFixtureProject, KIT_ROOT } from './spec-harness.js';
 
@@ -29,19 +30,21 @@ const fakeSpawn = (stdoutText, code = 0) => () => {
   return child;
 };
 
-test('stale probe: the call runs in the fresh process, notice on its own first line, footer separated', async () => {
+test('stale probe: the call runs in the fresh process, single top notice, no duplicate footer', async () => {
   const project = makeFixtureProject({ 'package.json': PKG });
   const seen = [];
   const runFresh = async (request) => { seen.push(request); return { kind: 'ok', output: 'FRESH-RESULT' }; };
   const handler = createMcpHandler({ bootDir: KIT_ROOT, staleness: STALE, runFresh });
   const res = await call(handler, { action: 'p', projectRoot: project });
   const items = itemsOf(res);
-  assert.strictEqual(items[0], `${FRESH_NOTICE}\n`);
+  const expectedNotice = formatFreshNotice(computeSnapshot(STALE.loaded, STALE.readDisk()));
+  assert.strictEqual(items[0], `${expectedNotice}\n`);
   assert.strictEqual(items[1], 'FRESH-RESULT');
   assert.strictEqual(seen.length, 1);
   assert.strictEqual(seen[0].root, project);
   assert.strictEqual(seen[0].toolName, 'chemx');
-  assert.match(joined(res), /\(projectRoot\) v[^\n]*\nstale chemx MCP server/);
+  assert.match(joined(res), /\(projectRoot\) v1\.0\.0\+cli\.b$/);
+  assert.doesNotMatch(joined(res), /chemx root:[^\n]*\nstale chemx MCP server/);
 });
 
 test('stale probe: the runner spawns node on the entry, writes the request to stdin and parses the marked result', async () => {
@@ -137,9 +140,13 @@ test('integration: a stale server really spawns the fresh process for a read on 
   const handler = createMcpHandler({ bootDir: KIT_ROOT, staleness: STALE });
   const res = await call(handler, { action: 'read', projectRoot: project, params: { path: 'a.txt' } });
   const items = itemsOf(res);
+  const expectedNotice = formatFreshNotice(computeSnapshot(STALE.loaded, STALE.readDisk()));
   assert.strictEqual(res.result.isError, false);
-  assert.strictEqual(items[0], `${FRESH_NOTICE}\n`);
+  assert.strictEqual(items[0], `${expectedNotice}\n`);
+  assert.ok(FRESH_NOTICE.length > 0);
   assert.match(joined(res), /fresh-body/);
+  assert.match(joined(res), /\(projectRoot\) v[^\s]+\+cli\.[0-9a-f]{12}$/);
+  assert.doesNotMatch(joined(res), /chemx root:[^\n]*\nstale chemx MCP server/);
 });
 
 test('fresh runner: aborting the request context kills the child with SIGKILL and resolves cancelled (#7958)', async () => {

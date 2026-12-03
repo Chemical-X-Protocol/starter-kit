@@ -15,8 +15,11 @@ const emit = (payload) => process.stdout.write(`\n${RESULT_MARK}${JSON.stringify
 const run = async () => {
   const request = JSON.parse(await readStdin());
   let executeMcpTool = null;
+  let version = null;
+  let fingerprint = null;
   try {
     ({ executeMcpTool } = await import('./tools.js'));
+    ({ LOADED_VERSION: version, LOADED_FINGERPRINT: fingerprint } = await import('./server-info.js'));
   } catch (err) {
     emit({ loadFailure: describe(err) });
     return;
@@ -24,9 +27,9 @@ const run = async () => {
   process.stdout.write(`\n${LOADED_MARK}\n`);
   try {
     const output = await executeMcpTool(request.toolName, request.toolArgs, request.root);
-    emit({ output: output ?? null });
+    emit({ output: output ?? null, version, fingerprint });
   } catch (err) {
-    emit({ error: describe(err) });
+    emit({ error: describe(err), version, fingerprint });
   }
 };
 

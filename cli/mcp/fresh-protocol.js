@@ -31,7 +31,11 @@ export const classifyFreshExit = ({ stdout, stderr, code }) => {
   const isNoLoad = !hasResult && !hasLoaded;
   if (isCrash) return { kind: 'crash', message: detail };
   if (isNoLoad) return { kind: 'load', message: detail };
+  const identity = {
+    ...(parsed.version ? { version: parsed.version } : {}),
+    ...(parsed.fingerprint ? { fingerprint: parsed.fingerprint } : {})
+  };
   if (isLoadFailure) return { kind: 'load', message: parsed.loadFailure };
-  if (isToolError) return { kind: 'error', error: parsed.error };
-  return { kind: 'ok', output: parsed.output };
+  if (isToolError) return { kind: 'error', error: parsed.error, ...identity };
+  return { kind: 'ok', output: parsed.output, ...identity };
 };

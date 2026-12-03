@@ -11,25 +11,25 @@ const MASTER_TOOL_NAMES = new Set(['chemx', 'chemx_master']);
 
 const describeError = (err) => (err instanceof Error ? err.message : String(err));
 
-export const createToolCaller = ({ scopeInputs, staleness = null, runFresh = createFreshRunner() }) => {
+export const createToolCaller = ({ scopeInputs, staleness = null, hotWorker = null, runFresh = createFreshRunner() }) => {
   let hasShownBootHint = false;
 
-  // A stale server runs each call in a fresh process; banners (own line, top of the result) say so.
-  const prepare = async (isMutating) => prepareExecution({
-    staleness, runFresh, runLoaded: executeMcpTool, isMutating, env: (await scopeInputs()).env
-  });
+  // Fallback calls outside the live worker attach a single notice banner at the top of the result.
+  const prepare = async (isMutating) => (
+    hotWorker
+      ? hotWorker.prepare(isMutating)
+      : prepareExecution({ staleness, runFresh, runLoaded: executeMcpTool, isMutating, env: (await scopeInputs()).env })
+  );
   const isMutatingArgs = (toolName, args) => isMutatingCall(extractCallTarget(toolName, args));
   const bannerItems = (banners) => banners.map((text) => textItem(`${text}\n`));
 
-  const decorate = (envelope, scope, banners = []) => {
+  const decorate = (envelope, scope, banners = [], identity = null) => {
     const isBoot = scope?.rootSource === 'boot';
     const shouldHint = isBoot && (envelope.isError || !hasShownBootHint);
     if (shouldHint) hasShownBootHint = true;
-    const staleNotice = staleness?.check() ?? null;
     const trailer = [
-      scopeLine(scope),
-      shouldHint ? textItem(`\n${BOOT_HINT}`) : null,
-      staleNotice ? textItem(`\n${staleNotice}`) : null
+      scopeLine(scope, identity),
+      shouldHint ? textItem(`\n${BOOT_HINT}`) : null
     ].filter(Boolean);
     return { ...envelope, content: [...bannerItems(banners), ...envelope.content, ...trailer] };
   };
@@ -47,13 +47,14 @@ export const createToolCaller = ({ scopeInputs, staleness = null, runFresh = cre
     const isRefused = refusals.length > 0;
     // An item refused before scoping (nested batch, non-object) still reports the batch-level root.
     const batchScope = async () => scoped.find((item) => item.scope.root)?.scope ?? await scopeFor('chemx', { projectRoot: toolArgs.projectRoot });
-    if (isRefused) return decorate(errorEnvelope(`Refusing batch; no item ran.\n${refusals.join('\n')}`), await batchScope());
+    const fallbackIdentity = hotWorker?.identity() ?? null;
+    if (isRefused) return decorate(errorEnvelope(`Refusing batch; no item ran.\n${refusals.join('\n')}`), await batchScope(), [], fallbackIdentity);
     const isEmpty = scoped.length === 0;
-    if (isEmpty) return decorate(errorEnvelope('Empty batch: nothing ran.'), await batchScope());
+    if (isEmpty) return decorate(errorEnvelope('Empty batch: nothing ran.'), await batchScope(), [], fallbackIdentity);
     const isMutating = scoped.some((item) => isMutatingArgs('chemx', item.args));
-    const { execute, banners } = await prepare(isMutating);
+    const { execute, banners, identity } = await prepare(isMutating);
     const outcome = await runBatchItems(scoped, (item) => execute(toolName, bindToRoot('chemx', item.args, item.scope.root), item.scope.root));
-    return decorate(batchEnvelope(outcome), scoped[0].scope, banners);
+    return decorate(batchEnvelope(outcome), scoped[0].scope, banners, identity());
   };
 
   return async (toolName, toolArgs) => {
@@ -61,13 +62,13 @@ export const createToolCaller = ({ scopeInputs, staleness = null, runFresh = cre
     if (isBatch) return callBatch(toolName, toolArgs);
     const scope = await scopeFor(toolName, toolArgs);
     const isScopeRefused = !Boolean(scope.ok);
-    if (isScopeRefused) return decorate(errorEnvelope(`Error executing tool "${toolName}": ${scope.error}`), scope);
-    const { execute, banners } = await prepare(isMutatingArgs(toolName, toolArgs));
+    if (isScopeRefused) return decorate(errorEnvelope(`Error executing tool "${toolName}": ${scope.error}`), scope, [], hotWorker?.identity() ?? null);
+    const { execute, banners, identity } = await prepare(isMutatingArgs(toolName, toolArgs));
     try {
       const output = await execute(toolName, bindToRoot(toolName, toolArgs, scope.root), scope.root);
-      return decorate(toEnvelope(output), scope, banners);
+      return decorate(toEnvelope(output), scope, banners, identity());
     } catch (err) {
-      return decorate(errorEnvelope(`Error executing tool "${toolName}": ${describeError(err)}`), scope, banners);
+      return decorate(errorEnvelope(`Error executing tool "${toolName}": ${describeError(err)}`), scope, banners, identity());
     }
   };
 };
