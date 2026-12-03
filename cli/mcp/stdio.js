@@ -1,7 +1,6 @@
 // Line-delimited JSON-RPC 2.0 transport for the MCP server.
 // Single purpose: framing, error codes, and correlating server-to-client requests.
 import readline from 'node:readline';
-import fs from 'node:fs';
 import { createMcpHandler } from './server.js';
 import { scheduleTimeout } from '../timers.js';
 
@@ -9,18 +8,23 @@ export const RPC_ERRORS = Object.freeze({ PARSE: -32700, INVALID_REQUEST: -32600
 
 const errorFrame = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
+const logStdoutError = (err) => {
+  const isBrokenPipe = err?.code === 'EPIPE';
+  if (isBrokenPipe) return;
+  process.stderr.write(`[mcp:stdio] stdout error: ${err?.message || err}\n`);
+};
+
 const createWriter = (output) => {
   const isProcessStdout = output === process.stdout;
-  const rawStdoutWrite = process.stdout.write.bind(process.stdout);
-  return (jsonObj) => {
-    const payload = JSON.stringify(jsonObj) + '\n';
-    if (!isProcessStdout) return output.write(payload);
-    try {
-      fs.writeSync(1, payload);
-    } catch {
-      rawStdoutWrite(payload);
-    }
+  const rawWrite = isProcessStdout ? process.stdout.write.bind(process.stdout) : output.write.bind(output);
+  if (isProcessStdout) process.stdout.on('error', logStdoutError);
+  const write = (jsonObj) => rawWrite(`${JSON.stringify(jsonObj)}\n`);
+  const flushAndExit = (code = 0) => {
+    const needsDrain = isProcessStdout && process.stdout.writableNeedDrain && !process.stdout.destroyed;
+    if (needsDrain) rawWrite('', () => process.exit(code));
+    else process.exit(code);
   };
+  return { write, flushAndExit };
 };
 
 // Any stray console output from handlers must never corrupt the JSON-RPC stream.
@@ -80,9 +84,9 @@ export const classifyLine = (line) => {
 export const startStdioServer = (options = {}) => {
   const input = options.input || process.stdin;
   const output = options.output || process.stdout;
-  const writeJsonRpc = createWriter(output);
-  const outgoing = createOutgoingRequests(writeJsonRpc);
-  const notify = (method, params) => writeJsonRpc({ jsonrpc: '2.0', method, params });
+  const writer = createWriter(output);
+  const outgoing = createOutgoingRequests(writer.write);
+  const notify = (method, params) => writer.write({ jsonrpc: '2.0', method, params });
   const handler = options.handler || createMcpHandler({ ...options, sendRequest: outgoing.sendRequest, notify });
   guardProcessStdout(output);
 
@@ -94,10 +98,10 @@ export const startStdioServer = (options = {}) => {
     const hasId = message.id !== undefined && message.id !== null;
     try {
       const response = await handler.handleRequest(message);
-      if (response) writeJsonRpc(response);
+      if (response) writer.write(response);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
-      if (hasId) writeJsonRpc(errorFrame(message.id, RPC_ERRORS.INTERNAL, `Internal error: ${reason}`));
+      if (hasId) writer.write(errorFrame(message.id, RPC_ERRORS.INTERNAL, `Internal error: ${reason}`));
       else process.stderr.write(`[mcp:stdio] notification ${message.method} failed: ${reason}\n`);
     }
   };
@@ -105,20 +109,27 @@ export const startStdioServer = (options = {}) => {
   const routeLine = async (line) => {
     const route = classifyLine(line);
     const isReply = route.kind === 'reply';
-    if (isReply) writeJsonRpc(route.frame);
+    if (isReply) writer.write(route.frame);
     const isResponse = route.kind === 'response';
     if (isResponse) outgoing.settleResponse(route.message);
     const isRequest = route.kind === 'request';
     if (isRequest) await dispatchMessage(route.message);
   };
 
-  // Teardown lifecycle: a real stdio server exits when the client closes stdin,
-  // sends a termination signal, or disappears (reparented process).
+  // Teardown lifecycle: a real stdio server exits immediately on signals/parent loss,
+  // and drains pending stdout frames before exiting when stdin reaches EOF.
   const isRealStdio = !options.input;
   let watchParent = null;
+  let isClosing = false;
   const shutdown = () => {
     clearInterval(watchParent);
     if (isRealStdio) process.exit(0);
+  };
+  const shutdownOnEof = () => {
+    if (isClosing) return;
+    isClosing = true;
+    clearInterval(watchParent);
+    if (isRealStdio) writer.flushAndExit(0);
   };
   if (isRealStdio) {
     process.on('SIGINT', shutdown);
@@ -134,8 +145,8 @@ export const startStdioServer = (options = {}) => {
 
   const rl = readline.createInterface({ input, terminal: false });
   rl.on('line', routeLine);
-  rl.on('close', shutdown);
-  input.on('end', shutdown);
+  rl.on('close', shutdownOnEof);
+  input.on('end', shutdownOnEof);
 
   return { rl, handler };
 };

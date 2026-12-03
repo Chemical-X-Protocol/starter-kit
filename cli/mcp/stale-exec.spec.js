@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { createMcpHandler } from './server.js';
 import { scheduleTimeout } from '../timers.js';
+import { runWithRequestContext } from '../request-context.js';
 import { createFreshRunner, timeoutMsFor } from './fresh-runner.js';
 import { RESULT_MARK, LOADED_MARK } from './fresh-protocol.js';
 import { FRESH_NOTICE } from './stale-exec.js';
@@ -139,4 +140,21 @@ test('integration: a stale server really spawns the fresh process for a read on 
   assert.strictEqual(res.result.isError, false);
   assert.strictEqual(items[0], `${FRESH_NOTICE}\n`);
   assert.match(joined(res), /fresh-body/);
+});
+
+test('fresh runner: aborting the request context kills the child with SIGKILL and resolves cancelled (#7958)', async () => {
+  const kills = [];
+  const spawn = () => Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    stdin: new PassThrough(),
+    kill: (signal) => kills.push(signal)
+  });
+  const run = createFreshRunner({ spawn, entry: '/entry.js' });
+  const controller = new AbortController();
+  const pending = runWithRequestContext({ signal: controller.signal }, () => run({ toolName: 'chemx', toolArgs: { action: 'p' }, root: '/r', env: {} }));
+  controller.abort();
+  const result = await pending;
+  assert.deepStrictEqual(result, { kind: 'cancelled' });
+  assert.deepStrictEqual(kills, ['SIGKILL']);
 });

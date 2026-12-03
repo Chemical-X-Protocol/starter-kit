@@ -14,7 +14,10 @@ export const hasProjectMarker = (dir) => hasChemxMarker(dir);
 
 const collectPaths = (source, action) => {
   const testTargets = action === 'test' ? [source.testTarget, source.target] : [];
-  return [source.path, source.dir, source.targetDir, source.filePath, ...testTargets].filter((p) => typeof p === 'string' && p.length > 0);
+  const multiPaths = Array.isArray(source.filePaths) ? source.filePaths : [];
+  const scopedPaths = Array.isArray(source.paths) ? source.paths : [];
+  return [source.path, source.dir, source.targetDir, source.filePath, ...multiPaths, ...scopedPaths, ...testTargets]
+    .filter((p) => typeof p === 'string' && p.length > 0);
 };
 
 const isAbsent = (value) => value === undefined || value === null;

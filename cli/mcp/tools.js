@@ -12,6 +12,7 @@ import {
   handleChemxTeamLock, handleChemxTeamInbox, handleChemxTeamDm, handleChemxReportIssue, handleChemxProject
 } from './tools-lazy.js';
 import { hasPreviewFlag } from '../cli-args.js';
+import { tokenizeCommand, parseQCommand, parseTeamLockCommand } from './command-parser.js';
 
 export {
   handleChemxQ, handleChemxRead, handleChemxPatch, handleChemxCheck, handleChemxWrite,
@@ -63,7 +64,7 @@ export const parseCommand = (command, params) => {
 };
 
 const parseCommandParts = (command, params) => {
-  const parts = command.trim().split(/\s+/);
+  const parts = tokenizeCommand(command);
   const subCmd = parts[0];
   const isAudit = subCmd === 'audit';
   const isAuditFeed = isAudit && parts.some((part) => part === '--feed' || part.startsWith('--feed='));
@@ -107,15 +108,19 @@ const parseCommandParts = (command, params) => {
   if (isGateCommand) return { action: subCmd, params };
   const isRead = subCmd === 'read' || subCmd === 'r';
   if (isRead) {
-    const hasOutline = command.includes('--outline') || command.includes(' -o');
-    const hasLogic = command.includes('--logic') || command.includes(' -l');
-    const hasTemplate = command.includes('--template') || command.includes(' -t');
-    const hasEnrich = command.includes('--enrich');
+    const hasOutline = parts.includes('--outline') || parts.includes('-o');
+    const hasLogic = parts.includes('--logic') || parts.includes('-l');
+    const hasTemplate = parts.includes('--template') || parts.includes('-t');
+    const hasEnrich = parts.includes('--enrich');
+    const hasBare = parts.includes('--bare') || parts.includes('-b');
+    const hasFull = parts.includes('--full');
+    const hasConnections = parts.includes('--connections');
     const symbolMatch = command.match(/(?:--symbol=|-s\s+|-s=)([^\s]+)/);
     const traceMatch = command.match(/--trace=([^\s]+)/);
     const backtraceMatch = command.match(/--backtrace=([^\s]+)/);
-    const lineMatch = parts[1]?.match(/^([^:]+):(\d+)(?:[-:](\d+))?$/);
-    const targetPath = lineMatch ? lineMatch[1] : parts[1];
+    const readTarget = parts.slice(1).find((p) => !p.startsWith('-')) ?? parts[1];
+    const lineMatch = readTarget?.match(/^([^:]+):(\d+)(?:[-:](\d+))?$/);
+    const targetPath = lineMatch ? lineMatch[1] : readTarget;
     const startLine = lineMatch ? parseInt(lineMatch[2], 10) : undefined;
     const endLine = lineMatch && lineMatch[3] ? parseInt(lineMatch[3], 10) : undefined;
     return {
@@ -126,6 +131,9 @@ const parseCommandParts = (command, params) => {
         logic: hasLogic || undefined,
         template: hasTemplate || undefined,
         enrich: hasEnrich || undefined,
+        bare: hasBare || undefined,
+        full: hasFull || undefined,
+        connections: hasConnections || undefined,
         symbol: symbolMatch ? symbolMatch[1] : undefined,
         traceSymbol: traceMatch ? traceMatch[1] : undefined,
         backtraceSymbol: backtraceMatch ? backtraceMatch[1] : undefined,
@@ -155,11 +163,16 @@ const parseCommandParts = (command, params) => {
     return { action: 'write', params: { path: positional, ...params, overwrite: hasOverwrite || params?.overwrite || undefined, append: hasAppend || params?.append || undefined } };
   }
   const isQuery = subCmd === 'q' || subCmd === 'search';
-  if (isQuery) return { action: 'q', params: { query: parts.slice(1).join(' '), ...params } };
+  if (isQuery) return { action: 'q', params: parseQCommand(parts.slice(1), params) };
   const isTeam = subCmd === 'team';
   if (isTeam) {
-    const TEAM_ACTIONS = { status: 'team_status', feed: 'team_feed', task: 'team_task', lock: 'team_lock', inbox: 'team_inbox', dm: 'team_dm' };
+    const TEAM_ACTIONS = { status: 'team_status', feed: 'team_feed', task: 'team_task', lock: 'team_lock', unlock: 'team_lock', inbox: 'team_inbox', dm: 'team_dm' };
     const sub = parts[1] || 'status';
+    const isLockSub = sub === 'lock' || sub === 'unlock';
+    if (isLockSub) {
+      const lockTokens = sub === 'unlock' ? ['release', ...parts.slice(2)] : parts.slice(2);
+      return { action: 'team_lock', params: parseTeamLockCommand(lockTokens, params) };
+    }
     const action = TEAM_ACTIONS[sub] || 'team_task';
     const parsedParams = { ...parseListFlags(parts), ...params };
     const isTaskSub = sub === 'task' || !TEAM_ACTIONS[parts[1]];

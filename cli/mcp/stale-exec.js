@@ -10,6 +10,13 @@ const refusal = (message) => `Refusing a mutating call: the chemx MCP server cod
 const crashMessage = (message) => `The fresh process for this stale-server call died after the code loaded (${message}). The outcome is unknown and the call may have partly run: check the files it targeted before retrying.`;
 
 const TIMEOUT_MESSAGE = 'the fresh process for this stale-server call timed out and was killed';
+const CANCELLED_MESSAGE = 'the fresh process for this stale-server call was cancelled';
+
+const FRESH_FAILURES = {
+  cancelled: () => CANCELLED_MESSAGE,
+  timeout: () => TIMEOUT_MESSAGE,
+  crash: (fresh) => crashMessage(fresh.message)
+};
 
 // Returns { execute, banners }. banners is filled while execute runs; read it after the call.
 export const prepareExecution = ({ staleness, runFresh, runLoaded, isMutating, env }) => {
@@ -29,12 +36,10 @@ export const prepareExecution = ({ staleness, runFresh, runLoaded, isMutating, e
     return runLoaded(...call);
   };
   const onFresh = (fresh) => {
-    const isTimeout = fresh.kind === 'timeout';
-    const isToolError = fresh.kind === 'error';
-    const isCrash = fresh.kind === 'crash';
-    if (isCrash) throw new Error(crashMessage(fresh.message));
-    if (isTimeout) throw new Error(TIMEOUT_MESSAGE);
+    const formatFailure = FRESH_FAILURES[fresh.kind];
+    if (formatFailure) throw new Error(formatFailure(fresh));
     addBanner(FRESH_NOTICE);
+    const isToolError = fresh.kind === 'error';
     if (isToolError) throw new Error(fresh.error);
     return fresh.output;
   };

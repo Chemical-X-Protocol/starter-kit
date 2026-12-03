@@ -71,3 +71,25 @@ test('dryRun: MCP patch with dryRun:true never writes', async () => {
   assert.strictEqual(res.result.isError, false, textOf(res));
   assert.strictEqual(fs.readFileSync(path.join(project, 'src/x.ts'), 'utf-8'), 'export const a = 1;\n');
 });
+
+test('command string: q -g scopes to the named directory with --bare and skips symbol fallback (#7958)', async () => {
+  const project = makeFixtureProject({
+    'package.json': PKG,
+    'sub/hit.ts': 'export const a = "needle";\n',
+    'other/miss.ts': 'export const b = "needle";\n'
+  });
+  const handler = createMcpHandler({ bootDir: KIT_ROOT, staleness: false });
+  const res = await call(handler, { projectRoot: project, command: 'q -g "needle" sub --bare' });
+  assert.strictEqual(res.result.isError, false, textOf(res));
+  assert.match(res.result.content[0].text, /^sub\/hit\.ts:1:export const a = "needle";/);
+  assert.doesNotMatch(textOf(res), /other\/miss\.ts/);
+  assert.doesNotMatch(textOf(res), /No matching symbols or text/);
+});
+
+test('command string: read honours --bare without markdown fences or header (#7958)', async () => {
+  const project = makeFixtureProject({ 'package.json': PKG, 'src/x.ts': 'export const a = 1;\nexport const b = 2;\n' });
+  const handler = createMcpHandler({ bootDir: KIT_ROOT, staleness: false });
+  const res = await call(handler, { projectRoot: project, command: 'read src/x.ts:1-1 --bare' });
+  assert.strictEqual(res.result.isError, false, textOf(res));
+  assert.strictEqual(res.result.content[0].text, 'export const a = 1;');
+});
