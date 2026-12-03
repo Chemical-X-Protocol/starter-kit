@@ -50,6 +50,8 @@ export const MASTER_MCP_TOOL = {
           full: { type: 'boolean', description: 'audit: return the complete report with every violation instead of the banner summary' },
           reindex: { type: 'boolean', description: 'Force re-index before running query (for q)' },
           path: { type: 'string', description: 'Target file path (for read, patch, write, check, lock)' },
+          filePath: { type: 'string', description: 'Target file path for team_lock' },
+          filePaths: { type: 'array', items: { type: 'string' }, description: 'Multiple workspace-relative file paths for team_lock acquire/release' },
           symbol: { type: 'string', description: 'Target symbol declaration to extract (for read)' },
           rev: { type: 'string', description: 'read: git revision (sha, ref, HEAD~N) to read the file at, instead of the working tree; all read modes apply' },
           outline: { type: 'boolean', description: 'Extract AST signatures only, much smaller than the file (benchmarks/README.md has measured savings). Compose with enrich:true to append a logic skeleton. (for read)' },

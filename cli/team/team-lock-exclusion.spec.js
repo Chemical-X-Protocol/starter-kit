@@ -17,6 +17,7 @@ import { WAITER_TTL_MS } from './team-db-lock-promotion.js';
 import { resolveAgentId, getProcessAgentId } from './agent-identity.js';
 import { handleChemxTeamLock } from '../mcp/tools-team-locks.js';
 import { handleChemxPatch } from '../mcp/tools-patch.js';
+import { createMcpHandler } from '../mcp/server.js';
 
 const CLI_PATH = fileURLToPath(new URL('../index.js', import.meta.url));
 
@@ -102,4 +103,70 @@ test('mcp: lock acquire resolves an identity and records the long-lived server p
   assert.equal(res.granted, true);
   assert.equal(res.lease.locked_by, resolveAgentId());
   assert.equal(res.lease.pid, process.pid);
+});
+
+test('mcp: team_lock acquire and release accept multiple paths via filePaths (#7960)', async (t) => {
+  const { root, db } = makeProject(t);
+  fs.writeFileSync(path.join(root, 'src/b.js'), 'export const b = 2;\n');
+
+  const acq = await handleChemxTeamLock({
+    action: 'acquire',
+    filePaths: ['src/a.js', 'src/b.js'],
+    agentId: '@alice',
+    purpose: '#7960'
+  }, root);
+  assert.deepEqual(acq.summary, { granted: 2, queued: 0, refused: 0 });
+  assert.deepEqual(acq.results.map((r) => r.file), ['src/a.js', 'src/b.js']);
+  assert.equal(getFileLockStatus(db, 'src/a.js', { cwd: root }).lease.locked_by, '@alice');
+  assert.equal(getFileLockStatus(db, 'src/b.js', { cwd: root }).lease.locked_by, '@alice');
+
+  const rel = await handleChemxTeamLock({
+    action: 'release',
+    filePaths: ['src/a.js', 'src/b.js'],
+    agentId: '@alice'
+  }, root);
+  assert.deepEqual(rel.summary, { released: 2, dequeued: 0, failed: 0 });
+  assert.equal(getFileLockStatus(db, 'src/a.js', { cwd: root }).lease, null);
+  assert.equal(getFileLockStatus(db, 'src/b.js', { cwd: root }).lease, null);
+});
+
+test('mcp: team_lock filePaths refuses path traversal before granting any lock (#7960)', async (t) => {
+  const { root, db } = makeProject(t);
+  const res = await handleChemxTeamLock({
+    action: 'acquire',
+    filePaths: ['src/a.js', '../escape.js'],
+    agentId: '@alice'
+  }, root);
+  assert.deepEqual(res, { error: 'path_traversal' });
+  assert.equal(getFileLockStatus(db, 'src/a.js', { cwd: root }).lease, null);
+});
+
+test('mcp e2e: command string team lock acquire and release handle multiple paths in one call (#7960)', async (t) => {
+  const { root, db } = makeProject(t);
+  fs.writeFileSync(path.join(root, 'src/b.js'), 'export const b = 2;\n');
+  const handler = createMcpHandler({ bootDir: root, staleness: false });
+
+  const acq = await handler.handleRequest({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'chemx', arguments: { projectRoot: root, command: 'team lock acquire src/a.js src/b.js --as=@alice --purpose="#7960"' } }
+  });
+  assert.equal(acq.result.isError, false);
+  const acqBody = JSON.parse(acq.result.content[0].text);
+  assert.deepEqual(acqBody.summary, { granted: 2, queued: 0, refused: 0 });
+  assert.equal(getFileLockStatus(db, 'src/a.js', { cwd: root }).lease.purpose, '#7960');
+  assert.equal(getFileLockStatus(db, 'src/b.js', { cwd: root }).lease.purpose, '#7960');
+
+  const rel = await handler.handleRequest({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'chemx', arguments: { projectRoot: root, command: 'team lock release src/a.js src/b.js --as=@alice' } }
+  });
+  assert.equal(rel.result.isError, false);
+  const relBody = JSON.parse(rel.result.content[0].text);
+  assert.deepEqual(relBody.summary, { released: 2, dequeued: 0, failed: 0 });
+  assert.equal(getFileLockStatus(db, 'src/a.js', { cwd: root }).lease, null);
+  assert.equal(getFileLockStatus(db, 'src/b.js', { cwd: root }).lease, null);
 });

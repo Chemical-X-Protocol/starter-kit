@@ -90,10 +90,11 @@ export const TEAM_SUB_TOOLS = [
     description: 'Acquire or release a file lease in .chemx/index.db. If another agent holds a live lease on the file, you are queued FIFO. A lease lasts 5 minutes and any chemx call by the holder extends it; see docs/team-locks.md.',
     inputSchema: {
       type: 'object',
-      required: ['action', 'filePath', 'agentId'],
+      required: ['action', 'agentId'],
       properties: {
         action: { type: 'string', enum: ['acquire', 'release', 'status'], description: 'Lock action' },
         filePath: { type: 'string', description: 'Workspace relative file path to lock' },
+        filePaths: { type: 'array', items: { type: 'string' }, description: 'Multiple workspace-relative file paths to acquire or release in one call' },
         agentId: { type: 'string', description: 'Agent handle' },
         purpose: { type: 'string', description: 'Optional note explaining the lock purpose' },
         ttlMs: { type: 'number', description: 'Lock expiration TTL in milliseconds (default: 300000)' }
