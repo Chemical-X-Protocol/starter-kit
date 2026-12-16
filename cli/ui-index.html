@@ -383,6 +383,7 @@ const vuetify = createVuetify({
 
 // Every page: its sidebar group, and the one line the page header shows under its title.
 const NAV_ITEMS = [
+  { id: 'splash',    group: 'Work',   icon: 'mdi-creation-outline',       label: 'Splash',    description: 'Full-screen Chemical X art & mission splash page.' },
   { id: 'overview',  group: 'Work',   icon: 'mdi-view-dashboard-outline', label: 'Overview',  description: 'What the swarm is doing right now, and what needs you.' },
   { id: 'attention', group: 'Work',   icon: 'mdi-inbox-outline',          label: 'Inbox',     description: 'Approvals, blocked tasks, lock requests and agent questions waiting on a person.' },
   { id: 'tasks',     group: 'Work',   icon: 'mdi-view-column-outline',    label: 'Tasks',     description: 'Every task on the board by status. Open one to see its full record.' },
@@ -410,9 +411,22 @@ const TASK_COLUMNS = [
 const App = {
   template: `
 <v-app theme="chemx" class="xo-app">
+  <xo-splash v-if="tab === 'splash'" />
+  <template v-else>
   <v-navigation-drawer v-model="drawer" :permanent="isWide" :temporary="!isWide" width="248" class="xo-nav" aria-label="Main navigation">
     <div class="xo-nav__brand">
-      <span class="xo-nav__logo" aria-hidden="true">X</span>
+      <span class="xo-nav__logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="navBrandX" x1="20" y1="20" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#f43f85"/>
+              <stop offset="50%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#a3e635"/>
+            </linearGradient>
+          </defs>
+          <path d="M26 26L94 94M94 26L26 94" stroke="url(#navBrandX)" stroke-width="18" stroke-linecap="round"/>
+        </svg>
+      </span>
       <div><div class="xo-nav__name">Chemical X</div><div class="xo-nav__sub">Agent coordination board</div></div>
     </div>
     <nav class="xo-nav__groups">
@@ -635,6 +649,7 @@ const App = {
       </template>
     </div>
   </v-main>
+  </template>
 
   <!-- Savings Dialog -->
   <xo-savings-dialog v-model="modal" />

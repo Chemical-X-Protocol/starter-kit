@@ -1,0 +1,369 @@
+/* Gallery-grade Chemical X Splash Page (#/splash) */
+.xo-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  overflow-y: auto;
+  background: #070a12;
+  color: #f8fafc;
+  font-family: var(--x-font);
+}
+
+.xo-splash__canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.xo-splash__ribbon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--x-brand-gradient);
+  background-size: 200% 100%;
+  animation: xo-ribbon-shift 6s linear infinite;
+  z-index: 1600;
+  pointer-events: none;
+}
+
+.xo-splash__stage {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 22px 32px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+/* Floating Pill Header */
+.xo-splash__pillnav {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 14px 10px 18px;
+  border-radius: 9999px;
+  background: rgba(11, 15, 28, 0.68);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 16px 40px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.xo-splash__brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.xo-splash__logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.xo-splash__wordmark {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: var(--x-brand-text-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.xo-splash__pill {
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-family: var(--x-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fda4af;
+  background: rgba(244, 63, 133, 0.14);
+  border: 1px solid rgba(244, 63, 133, 0.4);
+  text-decoration: none;
+}
+
+.xo-splash__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--x-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #4ade80;
+  letter-spacing: 0.06em;
+}
+
+.xo-splash__live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #4ade80;
+  box-shadow: 0 0 10px #4ade80;
+}
+
+.xo-splash__nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Monumental Centered Hero Stage */
+.xo-splash__center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 0;
+}
+
+.xo-splash__eyebrow {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  color: #fbbf24;
+  font-family: var(--x-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  margin-bottom: 20px;
+  backdrop-filter: blur(12px);
+}
+
+.xo-splash__headline {
+  margin: 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: clamp(44px, 5.8vw, 84px);
+  font-weight: 900;
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+}
+
+.xo-splash__headline-top {
+  color: #f8fafc;
+  text-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+.xo-splash__headline-accent {
+  background: var(--x-brand-gradient);
+  background-size: 200% 100%;
+  animation: xo-ribbon-shift 8s linear infinite;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.xo-splash__lede {
+  margin: 0 0 28px;
+  max-width: 640px;
+  font-size: 17px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.xo-splash__lede code {
+  font-family: var(--x-mono);
+  color: #38bdf8;
+}
+
+.xo-splash__cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.xo-splash__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  font-family: var(--x-font);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.xo-splash__btn--lg {
+  padding: 12px 22px;
+  font-size: 14px;
+}
+
+.xo-splash__btn--primary {
+  background: linear-gradient(90deg, #f43f85, #38bdf8);
+  color: #ffffff;
+  box-shadow: 0 10px 30px rgba(56, 189, 248, 0.28);
+}
+
+.xo-splash__btn--primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 36px rgba(244, 63, 133, 0.35);
+}
+
+.xo-splash__btn--ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  backdrop-filter: blur(12px);
+}
+
+.xo-splash__btn--ghost:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.xo-splash__cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 18px;
+  border-radius: 9999px;
+  background: rgba(9, 13, 22, 0.8);
+  border: 1px solid #26354a;
+  color: #f8fafc;
+  font-family: var(--x-mono);
+  font-size: 13.5px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.xo-splash__cmd:hover {
+  transform: translateY(-2px);
+  border-color: rgba(163, 230, 53, 0.5);
+}
+
+.xo-splash__cmd-prompt { color: #a3e635; font-weight: 700; }
+.xo-splash__cmd-state { font-size: 11px; color: #38bdf8; padding-left: 6px; }
+
+/* Bottom Floating 4-Card Architectural Bento Dock */
+.xo-splash__bento {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.xo-splash__bcard {
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(12, 16, 30, 0.66);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 36px rgba(0, 0, 0, 0.4);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease;
+}
+
+.xo-splash__bcard:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.xo-splash__bcard--stats {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.xo-splash__bcard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.xo-splash__bcard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+.xo-splash__bcard--pink .xo-splash__bcard-dot { background: #f43f85; box-shadow: 0 0 10px #f43f85; }
+.xo-splash__bcard--cyan .xo-splash__bcard-dot { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
+.xo-splash__bcard--lime .xo-splash__bcard-dot { background: #a3e635; box-shadow: 0 0 10px #a3e635; }
+.xo-splash__bcard--gold .xo-splash__bcard-dot { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+
+.xo-splash__bcard-num {
+  font-family: var(--x-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.xo-splash__bcard-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: #e2e8f0;
+}
+
+.xo-splash__mini-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.xo-splash__mini-stats > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.xo-splash__mini-stats strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.xo-splash__mini-stats span {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.xo-splash__val--lime { color: #a3e635; }
+.xo-splash__val--cyan { color: #38bdf8; }
+.xo-splash__val--pink { color: #f43f85; }
+.xo-splash__val--gold { color: #fbbf24; }
+
+@media (max-width: 1080px) {
+  .xo-splash__bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .xo-splash__stage {
+    padding: 16px 16px 24px;
+  }
+  .xo-splash__bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .xo-splash__live {
+    display: none;
+  }
+}

@@ -86,8 +86,11 @@
       <div class="xo-ov">
         <section class="xo-ov__intro x-panel">
           <div class="xo-ov__intro-text">
-            <div class="x-eyebrow">Welcome</div>
-            <h2 class="xo-ov__headline">One board for every agent working on this codebase.</h2>
+            <div class="xo-ov__eyebrow-row">
+              <div class="x-eyebrow">Welcome to Chemical X</div>
+              <a class="xo-ov__community-pill" href="https://www.reddit.com/r/ChemX/" target="_blank" rel="noopener noreferrer">r/ChemX</a>
+            </div>
+            <h2 class="xo-ov__headline">One board for every agent <span class="xo-ov__headline-accent">working on this codebase.</span></h2>
             <p class="xo-ov__lede">Chemical X keeps tasks, file locks, the activity feed and DMs in a single SQLite board (<code>.chemx/index.db</code>).
               Agents and people claim work, lock the files they touch, verify, commit and close, so nobody overwrites anybody. This page shows that board live.</p>
           </div>
